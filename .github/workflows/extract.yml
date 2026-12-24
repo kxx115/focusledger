@@ -1,0 +1,33 @@
+name: Extract project
+on:
+  workflow_dispatch:
+  push:
+    paths: ['focusledger.zip', '.github/workflows/extract.yml']
+permissions:
+  contents: write
+jobs:
+  extract:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip into repository root
+        run: |
+          mkdir -p /tmp/extracted
+          unzip -o focusledger.zip -d /tmp/extracted
+          shopt -s dotglob nullglob
+          entries=(/tmp/extracted/*)
+          if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ]; then
+            cp -a "${entries[0]}"/. .
+          else
+            cp -a /tmp/extracted/. .
+          fi
+          rm -f focusledger.zip
+          find . -path ./.git -prune -o -type f -print | sort
+      - name: Commit extracted files
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet || git commit -m 'Extract FocusLedger project files'
+          git push
